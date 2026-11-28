@@ -1,0 +1,6 @@
+<launch>
+    <param name="/use_sim_time" value="true" />
+    <node pkg="ft_tracker" type="bad_case_recorder" name="bad_case_recorder" output="screen">
+        <rosparam file="$(find ft_tracker)/config/bad_case_params.yaml" command="load" />
+    </node>
+</launch>

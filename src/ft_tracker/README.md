@@ -266,3 +266,209 @@ filter velocity      : p95=3.44, max=11.40 m/s
 
 1. 录 2~3 分钟演示视频，覆盖一条 launch、TF、`/ft/debug/image`、预测 marker 和动态调参；
 2. 进阶部分再考虑神经网络和旋转模型。
+
+# 旋转模型目标跟踪（PDF 第 9 项）
+
+新增 `target_node`，与基础 `tracker_node` 并行运行，专门发布 `/ft/target`。
+
+## 输入输出
+
+| 方向 | 话题 | 类型 |
+|---|---|---|
+| 订阅 | `/ft/detection` | `ft_detection/DetectionFrame` |
+| 发布 | `/ft/target` | `ft_tracker/Target` |
+| 发布 | `/ft/target/marker` | `visualization_msgs/Marker` |
+
+`Target.msg` 包含：
+
+- `car_center` / `car_velocity`：车体中心与速度；
+- `armor_center` / `armor_velocity`：当前可见装甲板中心和近似速度；
+- `phase` / `phase_predict` / `omega`：旋转相位和角速度；
+- `position_linear_predict`：旧的 `armor_center + velocity*T`；
+- `position_rotation_predict`：旋转模型在 T 后选出的可见装甲板位置；
+- `position_predict`：旋转预测（主输出）；
+- `face_id` / `predicted_face_id`：当前面和预测可见面；
+- `linear_error` / `rotation_error`：上一帧两种预测对当前观测的误差；
+- `lead_time` / `armor_radius`。
+
+## 车体中心和装甲板中心
+
+检测给出的是装甲板中心 `P`，PnP 的本体 +z 轴给出板法向 `n`。假设车体中心在板后方半径 R：
+
+```text
+C = P + R*n
+P = C - R*n
+```
+
+`armor_radius` 默认 0.18 m。这样 `/ft/target` 的 `car_center` 是车体中心，不是装甲板中心。
+
+## 旋转状态和预测
+
+状态：
+
+```text
+[cx, cy, cz, vx, vy, vz, theta, omega]
+```
+
+- 车体中心用 6 维匀速 Kalman；
+- `theta` 用 2 维相位/角速度滤波；
+- `theta` 每帧回绕到 `(-pi, pi]`；
+- `dt` 来自两帧 `header.stamp`，夹在 `min_dt ~ max_dt`；
+- `C_pred = C + v*T`；
+- `theta_pred = wrap(theta + omega*T)`；
+- 四个候选面为 `theta_pred + k*pi/2`；
+- 选 `n·C_pred` 最大的面作为 T 后可见面；
+- 预测装甲板中心 `P_pred = C_pred - R*n_face`。
+
+## 多装甲板关联
+
+已有目标时，对每个检测计算：
+
+```text
+C_i = P_i + R*n_i
+```
+
+用车体中心预测位置做最近邻关联：
+
+- 同一辆车的不同装甲板会得到相近的 `C_i`；
+- 换面时装甲板位置跳变，但车体中心连续，所以轨迹 ID 保持不变；
+- 超过 `car_gate_distance` / `max_innovation` 不更新，继续预测；
+- 连续丢失超过 `max_lost_time` 才删除并重新分配 ID。
+
+## 遮挡和丢检
+
+没有关联观测时：
+
+- `tracking=false`；
+- `has_target=true`；
+- 发布 KF 预测的车体中心和旋转预测；
+- marker 保持显示；
+- 超过 `max_lost_time` 后删除目标，发 `has_target=false` 和 DELETE marker。
+
+## Aimer：动态选择面向相机的装甲板
+
+`target_node` 里有一个实际的 `Aimer`，不是只做单个圆心：
+
+1. 由 `theta_pred = wrap(theta + omega*T)` 得到 T 后四个候选面；
+2. 每个面法向 `n_k` 指向车内，`n_k·C_pred/|C_pred|` 是它与相机方向的可见性：
+   - 接近 `+1`：面朝相机；
+   - 接近 `0`：侧对；
+   - 负数：背对；
+3. 用一个小时间步计算 `visibility_rate`；
+   - `> 0`：coming，越来越正对相机；
+   - `< 0`：leaving，越来越背对相机；
+4. 评分：
+
+```text
+score = w_vis * visibility
+      + w_rate * visibility_rate
+      - w_dist * distance
+```
+
+5. 选分数最高的面作为 T 后瞄准面；
+6. 发布：
+
+```text
+aim_face_id
+aim_score
+aim_visibility
+visibility_rate
+rotation_state   # 0 stable, 1 coming, 2 leaving
+```
+
+这不是“固定打当前面”的 if，而是同时考虑可见性、旋转趋势和距离的评分器。
+`predicted_face_id` 与 `aim_face_id` 当前一致。
+
+相关参数：
+
+```yaml
+aim_visibility_weight: 1.0
+aim_rate_weight: 0.15
+aim_distance_weight: 0.05
+rotation_rate_threshold: 0.05
+```
+
+## RViz
+
+`/ft/target/marker`：
+
+- 蓝色球：车体中心；
+- 绿色球：当前装甲板中心；
+- 橙色球：T 后旋转预测的可见装甲板；
+- 黄色箭头：当前 → 预测。
+
+RViz 配置 [bringup.rviz](../ft_bringup/rviz/bringup.rviz) 已加入 `Target Marker`。
+
+## 参数
+
+在 `config/target_params.yaml`：
+
+```text
+armor_radius 0.18
+car_gate_distance 0.8
+max_innovation 0.8
+max_lost_time 0.7
+lead_time 0.1
+q_phase / r_phase / max_omega
+```
+
+## 运行
+
+`track.launch` 会同时启动基础 tracker 和 target：
+
+```bash
+roslaunch ft_tracker track.launch
+rosbag play --clock -l /root/rosbags/red_1&3_with_detection.bag
+```
+
+检查：
+
+```bash
+rostopic hz /ft/target
+rostopic echo -n 1 /ft/target
+rostopic hz /ft/target/marker
+```
+
+## 统计检查
+
+```bash
+roslaunch ft_tracker track.launch
+python3 tools/check_target.py --duration 20 --csv /tmp/target.csv
+rosbag play --clock -r 1 /root/rosbags/red_4_with_detection.bag
+```
+
+重点看：
+
+- `has_target/tracking` 比例；
+- `ids` 是否只在长时间丢检后变化；
+- `omega` 是否落在合理范围；
+- `linear_error` 与 `rotation_error` 的相对大小；
+- marker 是否有输出；
+- `non-finite samples = 0`。
+
+## 当前限制
+
+- `face_id` 以当前可见面为 0，`predicted_face_id` 是相对当前面的 0..3；没有全局车体朝向标定；
+- `armor_velocity` 暂用中心速度近似；
+- 多车场景只锁定与中心预测最近的一辆，没有做多车 ID 管理；
+- 旋转效果需要目标真正旋转的 Bag 才能看出来；静态 Bag 上 `omega≈0` 是正常的。
+
+
+# 可选 Bad Case 候选记录器
+
+```bash
+roslaunch ft_tracker bad_case.launch
+```
+
+它不在 `ft_bringup` 中默认启动。连续 `trigger_frames` 帧 `tracking=false` 后，
+保存触发前后 `/ft/debug/image` 和 `meta.yaml` 到 `/tmp/ft_bad_cases`。
+
+实现要点：
+
+- `cv::imwrite` 在独立 writer 线程执行；
+- 有界队列、`max_events` 限制；
+- 记录的是 candidate miss，不是 ground truth failure；
+- 默认不影响检测/跟踪输出；
+- 只有真正基于记录结果调参，README 才写“用于优化算法”。
+
+参数见 `config/bad_case_params.yaml`。

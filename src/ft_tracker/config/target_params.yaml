@@ -1,0 +1,51 @@
+# =============================================================================
+# 旋转模型目标跟踪参数（PDF 第 9 项）
+#
+# 输入 : /ft/detection
+# 输出 : /ft/target
+#
+# 状态：车体中心 C=[cx,cy,cz,vx,vy,vz] + 相位 theta + 角速度 omega
+# 装甲板中心 A = C - R*n(theta)
+# 车体中心 C = 装甲板中心 P + R*n
+# n 是检测 PnP 的本体 z 轴（指向车内）
+# =============================================================================
+
+detection_topic: /ft/detection
+target_topic: /ft/target
+marker_topic: /ft/target/marker
+queue_size: 50
+
+# 车体中心到装甲板表面的半径（米）
+armor_radius: 0.18
+
+# 车体中心关联门限和 innovation 上限（米）
+car_gate_distance: 0.8
+max_innovation: 0.8
+
+# 连续丢失超过该时间删除目标
+max_lost_time: 0.7
+
+# 车体中心卡尔曼滤波
+q_accel: 4.0
+r_center: 0.01
+initial_position_var: 0.1
+initial_velocity_var: 1.0
+
+# 相位滤波
+q_phase: 0.5
+r_phase: 0.15
+initial_phase_var: 0.5
+initial_omega_var: 4.0
+max_omega: 12.0
+
+# 提前量 T
+lead_time: 0.1
+
+# 只把中心与相机方向点积更大的面视为可见；0 表示不强制
+visibility_dot_min: 0.0
+
+# Aimer 评分：可见性 + coming/leaving 趋势 + 距离
+aim_visibility_weight: 1.0
+aim_rate_weight: 0.15
+aim_distance_weight: 0.05
+rotation_rate_threshold: 0.05

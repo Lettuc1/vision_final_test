@@ -1,0 +1,22 @@
+# =============================================================================
+# 可选 Bad Case 候选记录器
+#
+# 只记录“连续多帧跟踪器没有观测”的候选片段，用于人工复查；
+# 不把它等同于算法失败。
+# =============================================================================
+enabled: true
+target_topic: /ft/target
+image_topic: /ft/debug/image
+output_dir: /tmp/ft_bad_cases
+
+# 连续多少帧 tracking=false 才启动记录
+trigger_frames: 5
+# 触发前保留多少帧
+pre_roll_frames: 15
+# 触发后继续保存多少帧
+post_roll_frames: 12
+
+# 磁盘/队列保护
+max_events: 50
+max_queue: 8
+queue_size: 50

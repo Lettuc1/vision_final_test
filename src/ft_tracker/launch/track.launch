@@ -4,4 +4,8 @@
     <node pkg="ft_tracker" type="tracker_node" name="tracker_node" output="screen">
         <rosparam file="$(find ft_tracker)/config/tracker_params.yaml" command="load" />
     </node>
+
+    <node pkg="ft_tracker" type="target_node" name="target_node" output="screen">
+        <rosparam file="$(find ft_tracker)/config/target_params.yaml" command="load" />
+    </node>
 </launch>
