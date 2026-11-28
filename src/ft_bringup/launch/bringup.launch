@@ -5,8 +5,11 @@
 
     <arg name="rviz" default="true" />
     <arg name="rqt" default="true" />
+    <arg name="mode" default="tradition" />
 
-    <include file="$(find ft_detector)/launch/detect.launch" />
+    <include file="$(find ft_detector)/launch/detect.launch">
+        <arg name="mode" value="$(arg mode)" />
+    </include>
     <include file="$(find ft_tracker)/launch/track.launch" />
 
     <node if="$(arg rviz)" pkg="rviz" type="rviz" name="rviz"

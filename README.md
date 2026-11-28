@@ -52,8 +52,14 @@ RViz 里 `Fixed Frame` 用 `camera_optical_frame`，TF 显示勾选 `Show Axes`�
 - YAML 参数、动态调参和调参顺序；
 - 已知限制。
 
-跟踪部分已完成单目标平移模型 + 提前量（`src/ft_tracker`）；旋转模型和 `/ft/target`
-属于后续内容，尚未完成。
+跟踪部分已完成单目标平移模型 + 提前量（`src/ft_tracker`）。
+全图 ONNX 神经网络模式已实现，说明见 [src/ft_detector/NN.md](src/ft_detector/NN.md)：
+
+```bash
+roslaunch ft_detector detect.launch mode:=nn
+```
+
+旋转模型和 `/ft/target` 属于后续内容，尚未完成。
 
 ## 跟踪效果检查
 

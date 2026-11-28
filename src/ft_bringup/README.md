@@ -8,6 +8,8 @@ catkin_make
 source devel/setup.bash
 
 roslaunch ft_bringup bringup.launch
+# 神经网络模式：
+# roslaunch ft_bringup bringup.launch mode:=nn
 ```
 
 另一终端回放：
@@ -28,6 +30,10 @@ rosbag play --clock -l /root/rosbags/red_4.bag
 如果当前机器没有显示器：
 
 ```bash
+# 每个新终端都要先 source，否则 rostopic 不认识自定义消息
+source /opt/ros/noetic/setup.bash
+source /root/vision_final_test/devel/setup.bash
+
 roslaunch ft_bringup bringup.launch rviz:=false rqt:=false
 rosbag play --clock -l /root/rosbags/red_4.bag
 ```
@@ -40,6 +46,18 @@ rostopic hz /ft/track
 rostopic hz /ft/debug/image
 rostopic echo -n 1 /ft/debug/marker
 ```
+
+如果新终端里出现：
+
+```text
+Cannot load message class for [ft_detection/DetectionFrame]
+Cannot load message class for [ft_tracker/Track]
+```
+
+不是节点没数据，而是这个终端没有 source 工作空间。每个新开的
+`docker exec` / shell 都要执行上面的两条 `source`；可以用
+`rospack find ft_detection` 和 `rosmsg show ft_detection/DetectionFrame`
+确认消息包已经找到。
 
 ## RViz 应看到
 

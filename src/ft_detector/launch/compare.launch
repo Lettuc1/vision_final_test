@@ -1,0 +1,20 @@
+<launch>
+    <!-- Run traditional and full-image NN detectors on the SAME bag frames,
+         with separate topics.  No TF/broadcaster conflict. -->
+    <param name="/use_sim_time" value="true" />
+
+    <node pkg="ft_detector" type="image_receiver" name="tradition_node" output="screen">
+        <rosparam file="$(find ft_detector)/config/armor_params.yaml" command="load" />
+        <param name="detection_topic" value="/ft/detection_tradition" />
+        <param name="debug_image_topic" value="/ft/debug/image_tradition" />
+        <param name="publish_tf" value="false" />
+    </node>
+
+    <node pkg="ft_detector" type="nn_image_receiver" name="nn_node" output="screen">
+        <rosparam file="$(find ft_detector)/config/armor_params.yaml" command="load" />
+        <rosparam file="$(find ft_detector)/config/nn_params.yaml" command="load" />
+        <param name="detection_topic" value="/ft/detection_nn" />
+        <param name="debug_image_topic" value="/ft/debug/image_nn" />
+        <param name="publish_tf" value="false" />
+    </node>
+</launch>

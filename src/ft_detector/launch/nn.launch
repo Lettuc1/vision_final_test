@@ -1,0 +1,7 @@
+<launch>
+    <param name="/use_sim_time" value="true" />
+    <node pkg="ft_detector" type="nn_image_receiver" name="nn_image_receiver_node" output="screen">
+        <rosparam file="$(find ft_detector)/config/armor_params.yaml" command="load" />
+        <rosparam file="$(find ft_detector)/config/nn_params.yaml" command="load" />
+    </node>
+</launch>

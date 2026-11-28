@@ -29,6 +29,16 @@ roslaunch ft_detector image_test.launch
 `ft_detection` 是考核提供的消息包，已经放在 `src/ft_detection` 下，由
 `catkin_make` 一起编译。
 
+## 神经网络模式
+
+全图 ONNX 模式说明见 [NN.md](NN.md)。一句命令切换：
+
+```bash
+roslaunch ft_detector detect.launch mode:=nn
+```
+
+默认 `mode:=tradition`，不改变原有传统链路。
+
 ## 话题和消息
 
 | 方向 | 话题 | 类型 |

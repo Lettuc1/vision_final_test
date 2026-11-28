@@ -63,6 +63,8 @@
 #include <numeric>
 #include <string>
 #include <vector>
+#include <chrono>
+#include <numeric>
 
 namespace ft_armor {
 
@@ -1790,6 +1792,7 @@ private:
     }
 
     void imageCallback(const sensor_msgs::ImageConstPtr& msg) {
+        const auto t_callback_start = std::chrono::steady_clock::now();
         cv_bridge::CvImageConstPtr cv_ptr;
         try {
             cv_ptr = cv_bridge::toCvShare(msg, sensor_msgs::image_encodings::BGR8);
@@ -1961,6 +1964,24 @@ private:
             mask_cv.encoding = sensor_msgs::image_encodings::MONO8;
             mask_cv.image = mask_out;
             debug_mask_pub_.publish(mask_cv.toImageMsg());
+        }
+
+        {
+            static std::vector<double> callback_ms;
+            callback_ms.push_back(
+                std::chrono::duration<double, std::milli>(
+                    std::chrono::steady_clock::now() - t_callback_start).count());
+            if (callback_ms.size() >= 100) {
+                std::vector<double> sorted = callback_ms;
+                std::sort(sorted.begin(), sorted.end());
+                const double avg = std::accumulate(sorted.begin(), sorted.end(), 0.0) /
+                                   sorted.size();
+                const double p95 = sorted[static_cast<size_t>(0.95 * (sorted.size() - 1))];
+                ROS_INFO_STREAM("tradition timing: n=" << sorted.size()
+                    << " avg=" << avg << " ms p95=" << p95
+                    << " max=" << sorted.back() << " ms");
+                callback_ms.clear();
+            }
         }
 
         ROS_INFO_STREAM_THROTTLE(2.0,

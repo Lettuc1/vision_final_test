@@ -1,0 +1,24 @@
+# =============================================================================
+# 全图 ONNX 装甲板识别参数
+#
+# 协议来自 models/nn_model/README.md：
+#   输入 images, float32 [1,3,480,640]
+#   输出 output0, float32 [1,21,6300]
+#   BGR 原图等比缩放到 640×480，居中补边 124，转 RGB，像素 /255
+# =============================================================================
+
+# 空字符串表示自动使用 $(find ft_detector)/models/nn_model/armor.onnx
+nn_model_path: ""
+nn_input_width: 640
+nn_input_height: 480
+nn_pad_value: 124.0
+
+# 分数阈值：模型输出可直接使用，不要额外 sigmoid
+nn_color_threshold: 0.50
+nn_number_threshold: 0.50
+nn_score_threshold: 0.50
+nn_nms_iou: 0.45
+nn_max_detections: 50
+# 模型只输出四角点，不输出大/小；用外接四边形宽/高比做几何估计。
+# 参考检测表明：小装甲板约 1.8~2.2，大装甲板约 3.5~4.3，阈值取 2.8。
+nn_large_aspect_threshold: 2.8
