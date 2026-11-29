@@ -280,10 +280,13 @@ private:
 
         std::vector<ft_nn::NnArmor> nn;
         std::string err;
+        const auto t_detect_start = std::chrono::steady_clock::now();
         if (!nn_->detect(cvp->image, nn, err)) {
             ROS_ERROR_STREAM_THROTTLE(2, "NN detect: " << err);
             return;
         }
+        const double detect_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - t_detect_start).count();
 
         std::vector<DetItem> items;
         items.reserve(nn.size());
@@ -345,19 +348,29 @@ private:
         debug_pub_.publish(dbg_cv.toImageMsg());
 
         static std::vector<double> callback_ms;
+        static std::vector<double> detect_ms_hist;
         callback_ms.push_back(
             std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - t_callback_start).count());
+        detect_ms_hist.push_back(detect_ms);
         if (callback_ms.size() >= 100) {
             std::vector<double> sorted = callback_ms;
             std::sort(sorted.begin(), sorted.end());
             const double avg = std::accumulate(sorted.begin(), sorted.end(), 0.0) /
                                sorted.size();
             const double p95 = sorted[static_cast<size_t>(0.95 * (sorted.size() - 1))];
+            std::vector<double> dsorted = detect_ms_hist;
+            std::sort(dsorted.begin(), dsorted.end());
+            const double d_avg = std::accumulate(dsorted.begin(), dsorted.end(), 0.0) /
+                                 dsorted.size();
+            const double d_p95 = dsorted[static_cast<size_t>(0.95 * (dsorted.size() - 1))];
             ROS_INFO_STREAM("NN timing: n=" << sorted.size()
                 << " avg=" << avg << " ms p95=" << p95
-                << " max=" << sorted.back() << " ms");
+                << " max=" << sorted.back() << " ms"
+                << " | detect avg=" << d_avg
+                << " ms p95=" << d_p95 << " ms");
             callback_ms.clear();
+            detect_ms_hist.clear();
         }
     }
 

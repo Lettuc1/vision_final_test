@@ -1,0 +1,14 @@
+NN validation timing
+====================
+Bag: /root/rosbags/red_1_3.bag
+Playback: rosbag play --clock -r 1
+Environment: no RViz/rqt; traditional and NN run separately
+Metric: whole image callback (preprocess + inference + decode + PnP + debug + publish)
+
+Tradition: avg 17.27 ms, p95 19.80 ms
+NN total: avg 19.26 ms, p95 28.11 ms
+NN detect() only: avg 15.90 ms, p95 24.96 ms
+NN detect() share: ~82% of total callback
+Bottleneck: CPU ONNX Runtime inference/preprocessing; P95 tail from scheduling/decode/debug.
+
+Full raw batches: ../timing_measurements.md

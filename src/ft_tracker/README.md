@@ -446,6 +446,17 @@ rosbag play --clock -r 1 /root/rosbags/red_4_with_detection.bag
 - marker 是否有输出；
 - `non-finite samples = 0`。
 
+## Aimer 验证
+
+当前提供的 Bag 没有足够真实的换脸过程，不能宣称已完成真实旋转验证。
+用 `tools/check_target.py --csv` 采集状态后，运行：
+
+```bash
+python3 tools/validate_aimer.py --csv /tmp/target.csv
+```
+
+完整录制和验收流程见 [docs/aimer_validation.md](../docs/aimer_validation.md)。
+
 ## 当前限制
 
 - `face_id` 以当前可见面为 0，`predicted_face_id` 是相对当前面的 0..3；没有全局车体朝向标定；

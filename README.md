@@ -204,11 +204,13 @@ roslaunch ft_bringup bringup.launch mode:=nn
 节点每 100 帧打印：
 
 ```text
-tradition timing: avg=17.1~18.0 ms p95=19.8~20.8 ms
-NN timing:        avg=18.2~32 ms p95=19~45 ms
+tradition timing: avg≈18.4 ms p95≈21.1 ms
+NN timing:        avg≈26.7 ms p95≈54.3 ms
 ```
 
-耗时包含预处理、推理、解码、PnP、debug 绘制和发布。
+这是 `red_1_3.bag`、无 RViz/rqt、两种模式分开运行、排除 NN 首个预热批次后的结果。
+耗时包含预处理、推理、解码、PnP、debug 绘制和发布；完整批次和复现命令见
+[docs/timing_measurements.md](docs/timing_measurements.md)。
 
 ## 5. 进阶 9：旋转目标和 Aimer
 
@@ -247,6 +249,9 @@ theta_pred = wrap(theta + omega*T)
 ```text
 theta_pred + k*pi/2, k=0..3
 ```
+
+Aimer 的验证方法和当前结论见 [docs/aimer_validation.md](docs/aimer_validation.md)；
+可用的自动检查脚本是 [tools/validate_aimer.py](tools/validate_aimer.py)。
 
 Aimer 对每个面计算：
 
@@ -367,7 +372,7 @@ python3 tools/capture_debug.py \
   --output docs/nn_validation/nn_t.png
 ```
 
-完整验收步骤见 [docs/NN_VALIDATION_GUIDE.md](docs/NN_VALIDATION_GUIDE.md)。
+验收材料目录见 [docs/nn_validation/README.md](docs/nn_validation/README.md)。
 
 ## 8. 验证命令
 
@@ -398,7 +403,45 @@ rostopic hz /ft/target/marker
 - marker 数量；
 - 非有限值数量。
 
-## 9. 已知限制
+## 9. 尺寸测量
+
+PDF 要求 `docs/` 下包含尺寸测量。装甲板两套定义和采用值见
+[docs/dimension_measurement.md](docs/dimension_measurement.md)：
+
+- 定义一：灯条端点，传统检测使用 W/L；
+- 定义二：本体四角，NN PnP 使用 Wb/Hb；
+- PDF 实物参考尺寸：大 235×127 mm，小 120×125 mm；
+- 当前定义一的 W 使用 120/235 参考值，严格灯条中心距仍需实测校准。
+
+## 10. 节点/话题连接图和时间戳检查
+
+`rqt_graph` 后端导出的图（无显示器环境）：
+
+![NN rqt_graph](docs/rqt_graph_nn.png)
+
+![传统 rqt_graph](docs/rqt_graph_tradition.png)
+
+图中可以看到一条 `ft_bringup` 启动后的链路：
+
+```text
+相机图像/相机信息
+  → image_receiver 或 nn_image_receiver
+  → /ft/detection
+  → tracker_node → /ft/track, /ft/debug/marker
+  → target_node  → /ft/target, /ft/target/marker
+```
+
+在 `red_1_3.bag` 上检查过 298 帧：
+
+```text
+/ft/detection header.stamp == /ft/track header.stamp
+                              == /ft/target header.stamp
+frame_id 全部为 camera_optical_frame
+```
+
+即检测、跟踪、目标节点的消息时间戳和坐标系一致，没有各自使用 `ros::Time::now()`。
+
+## 11. 已知限制
 
 - 现有 `red_1_3` / `red_4` 中目标旋转不明显，`omega≈0` 是正常的；真实旋转/换脸 Bag 仍需验证；
 - `face_id` 是相对当前面的 0..3，没有全局车体朝向标定；
@@ -408,7 +451,7 @@ rostopic hz /ft/target/marker
 - 编号已解码并画在 debug 图，`/ft/detection` 消息没有增加 `number` 字段，避免破坏 `_with_detection.bag` 的消息 MD5；
 - 全图 NN 已够用，ROI 暂不作为基线；如后续加，只能作为可选的 `nn_roi`。
 
-## 10. 目录
+## 12. 目录
 
 ```text
 src/ft_detection      消息定义
@@ -420,4 +463,4 @@ docs                  验收指南
 bonus                 Aimer 设计、AI 参与和踩坑记录
 ```
 
-AI 使用和 Bonus 设计说明见 [bonus/README.md](bonus/README.md)，详细验收步骤见 [docs/NN_VALIDATION_GUIDE.md](docs/NN_VALIDATION_GUIDE.md)。
+AI 使用和 Bonus 设计说明见 [bonus/README.md](bonus/README.md)，验收材料目录见 [docs/nn_validation/README.md](docs/nn_validation/README.md)。
